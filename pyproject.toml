@@ -1,0 +1,85 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chandome"
+version = "1.0.0"
+description = "چندمه؟ — تقویم و پاپ‌اور هوشمند تسکبار ویندوز ۱۱"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Arian13es" }]
+requires-python = ">=3.12"
+keywords = [
+    "persian-calendar",
+    "jalali",
+    "windows-11",
+    "taskbar",
+    "pyside6",
+    "rtl",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Natural Language :: Persian",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Desktop Environment",
+]
+dependencies = [
+    "PySide6>=6.8",
+    "httpx>=0.28",
+    "beautifulsoup4>=4.12",
+    "lxml>=5.0",
+    "jdatetime>=5.0",
+    "comtypes>=1.4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "mypy>=1.10",
+    "ruff>=0.6",
+    "pyinstaller>=6.10",
+    "types-beautifulsoup4>=4.12",
+]
+
+[project.urls]
+Homepage = "https://github.com/Arian13es/chandome"
+Repository = "https://github.com/Arian13es/chandome"
+Issues = "https://github.com/Arian13es/chandome/issues"
+Developer = "https://github.com/Arian13es"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+strict = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+disallow_any_generics = true
+no_implicit_reexport = true
+
+[[tool.mypy.overrides]]
+module = ["comtypes", "comtypes.*", "jdatetime", "lxml", "lxml.*"]
+ignore_missing_imports = true
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]
