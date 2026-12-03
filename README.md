@@ -2,7 +2,7 @@
   <img src="resources/icons/chandome.png" width="112" alt="آیکون چندمه؟">
 </p>
 
-<h1 align="center">چندمه؟ (Chandome?)</h1>
+<h1 align="center">چندمه؟ (?Chandome)</h1>
 
 <p align="center">
   تقویم هوشمند، پاپ‌اور شیشه‌ای تسکبار و مبدل تاریخ برای ویندوز ۱۱
