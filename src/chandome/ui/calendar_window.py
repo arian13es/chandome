@@ -524,8 +524,10 @@ class CalendarFlyoutWindow(QWidget):
                 (month_calendar.jalali_year, month_calendar.jalali_month),
                 month_calendar,
             )
-        synced_years = {y for y, _ in self._month_cache}
-        self._requested_years.difference_update(synced_years)
+        self._requested_years.difference_update(
+            y for y in tuple(self._requested_years)
+            if all((y, month) in self._month_cache for month in range(1, 13))
+        )
         self._settings = settings
         self._startup_enabled = startup_enabled
         self._is_dark = is_dark
@@ -592,24 +594,41 @@ class CalendarFlyoutWindow(QWidget):
 
     def _active_month_calendar(self) -> MonthCalendar:
         today = dt.date.today()
+        if self._snapshot is not None:
+            current = self._snapshot.gregorian
+            today = dt.date(current.year, current.month, current.day)
+        today_key = CalendarDate(today.year, today.month, today.day)
         cached = self._month_cache.get((self._view_year, self._view_month))
         if cached is not None:
-            return cached
+            return cached.with_today(today_key)
         if (
             self._api_month is not None
             and self._api_month.jalali_year == self._view_year
             and self._api_month.jalali_month == self._view_month
         ):
-            return self._api_month
+            return self._api_month.with_today(today_key)
         return build_offline_month_calendar(self._view_year, self._view_month, today_g=today)
 
     def _request_view_year_if_needed(self) -> None:
         if not (1350 <= self._view_year <= 1450):
             return
-        has_months = sum(1 for y, _ in self._month_cache if y == self._view_year)
-        if has_months < 12 and self._view_year not in self._requested_years:
-            self._requested_years.add(self._view_year)
+        if not all((self._view_year, month) in self._month_cache for month in range(1, 13)):
             self.year_requested.emit(self._view_year)
+
+    def set_year_pending(self, year: int, pending: bool) -> None:
+        """Display the service's actual request state, including retry cooldown."""
+        was_pending = year in self._requested_years
+        if pending:
+            self._requested_years.add(year)
+        else:
+            self._requested_years.discard(year)
+        if was_pending != pending and year == self._view_year:
+            self.update()
+
+    def refresh_view_year(self) -> None:
+        """Retry incomplete years while the calendar tab is visible."""
+        if self.isVisible() and self._active_tab == 0:
+            self._request_view_year_if_needed()
 
     def _selected_cell(self, cal: MonthCalendar) -> MonthDayCell:
         for cell in cal.cells:

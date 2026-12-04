@@ -69,6 +69,7 @@ class CalendarService:
         self._action_id: str = _DEFAULT_YEARLY_ACTION_ID
         self._synced_years: set[int] = set()
         self._pending_years: list[int] = []
+        self._active_year: int | None = None
         self._year_failures: dict[int, float] = {}
 
         today = dt.date.today()
@@ -166,22 +167,21 @@ class CalendarService:
             self._pending = True
             self._cond.notify()
 
-    def request_year(self, year: int) -> None:
-        """Queue a background fetch for all 12 months of a specific Jalali year."""
+    def request_year(self, year: int) -> bool:
+        """Queue a year fetch; return True while that year is queued or active."""
         if not (1350 <= year <= 1450):
-            return
-        now = time.monotonic()
+            return False
         with self._lock:
-            if self._stop:
-                return
-            if self._has_complete_year(year):
-                return
-            last_fail = self._year_failures.get(year, 0.0)
-            if last_fail > 0 and (now - last_fail) < 30.0:
-                return
-            if year not in self._pending_years:
-                self._pending_years.append(year)
+            if self._stop or self._has_complete_year(year):
+                return False
+            if year == self._active_year or year in self._pending_years:
+                return True
+            last_fail = self._year_failures.get(year)
+            if last_fail is not None and time.monotonic() - last_fail < 30.0:
+                return False
+            self._pending_years.append(year)
             self._cond.notify()
+            return True
 
     def state(self) -> tuple[DaySnapshot, MonthCalendar]:
         """Return the latest thread-safe (DaySnapshot, MonthCalendar) pair."""
@@ -202,6 +202,7 @@ class CalendarService:
                         today_g=today,
                     ),
                 )
+            self._month_calendar = self._month_calendar.with_today(self._snapshot.gregorian)
             return self._snapshot, self._month_calendar
 
     def year_calendars(self) -> dict[tuple[int, int], MonthCalendar]:
@@ -358,6 +359,9 @@ class CalendarService:
                     self._last_attempt = time.monotonic()
                 elif self._pending_years:
                     req_year = self._pending_years.pop(0)
+                    if self._has_complete_year(req_year):
+                        continue
+                    self._active_year = req_year
                     self._busy = True
 
             today = dt.date.today()
@@ -412,13 +416,17 @@ class CalendarService:
                     fetched_specific = {}
                 with self._lock:
                     self._busy = False
+                    self._active_year = None
                     if self._stop:
                         return
                     if fetched_specific:
                         self._year_calendars.update(fetched_specific)
                         self._year_calendars = stitch_adjacent_month_cells(self._year_calendars)
-                        self._synced_years.add(req_year)
-                        self._year_failures.pop(req_year, None)
+                        if sum(1 for y, _ in self._year_calendars if y == req_year) >= 12:
+                            self._synced_years.add(req_year)
+                            self._year_failures.pop(req_year, None)
+                        else:
+                            self._year_failures[req_year] = time.monotonic()
                         snap_out = self._snapshot
                         month_out = self._year_calendars.get(
                             (self._snapshot.jalali.year, self._snapshot.jalali.month),

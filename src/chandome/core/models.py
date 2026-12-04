@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,3 +85,13 @@ class MonthCalendar:
     cells: tuple[MonthDayCell, ...]
     month_events: tuple[Occasion, ...] = ()
     from_api: bool = False
+
+    def with_today(self, today: CalendarDate) -> MonthCalendar:
+        """Refresh today markers without discarding cached dates or occasions."""
+        cells = tuple(
+            replace(cell, is_today=cell.gregorian == today)
+            if cell.is_today != (cell.gregorian == today)
+            else cell
+            for cell in self.cells
+        )
+        return self if cells == self.cells else replace(self, cells=cells)
