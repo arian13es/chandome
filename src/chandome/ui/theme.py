@@ -98,12 +98,8 @@ def build_palette(
             primary_hex, glow_hex = _SEASON_ACCENTS_LIGHT[season]
 
     holiday_hex = "#FB7185" if is_dark else "#E11D48"
-    if is_holiday:
-        active_hex = holiday_hex
-        active_glow_hex = "#F43F5E" if is_dark else "#E11D48"
-    else:
-        active_hex = primary_hex
-        active_glow_hex = glow_hex
+    active_hex = primary_hex
+    active_glow_hex = glow_hex
 
     top_alpha = 224 if blur_enabled else 248
     bot_alpha = 238 if blur_enabled else 253

@@ -24,13 +24,19 @@ class TestFontsAndPalettes:
         family = ensure_fonts_loaded()
         assert "Vazirmatn" in family
 
-    def test_holiday_overrides_accent_and_differs_dark_light(self) -> None:
+    def test_holiday_keeps_red_marker_but_respects_accent(self) -> None:
         dark_norm = build_palette(is_dark=True, season_key="autumn", is_holiday=False)
-        dark_hol = build_palette(is_dark=True, season_key="autumn", is_holiday=True)
+        dark_hol = build_palette(
+            is_dark=True, season_key="autumn", is_holiday=True, accent_override="emerald"
+        )
         light_norm = build_palette(is_dark=False, season_key="spring", is_holiday=False)
 
-        assert dark_norm.accent != dark_hol.accent
-        assert dark_hol.accent == dark_hol.holiday
+        assert dark_hol.accent == QColor("#34D399")
+        assert dark_hol.holiday == QColor("#FB7185")
+        assert (
+            build_palette(is_dark=True, season_key="autumn", is_holiday=True).accent
+            == dark_norm.accent
+        )
         assert dark_norm.glass_top != light_norm.glass_top
 
 
