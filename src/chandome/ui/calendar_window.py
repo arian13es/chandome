@@ -723,7 +723,8 @@ class CalendarFlyoutWindow(QWidget):
                 month_calendar,
             )
         self._requested_years.difference_update(
-            y for y in tuple(self._requested_years)
+            y
+            for y in tuple(self._requested_years)
             if all((y, month) in self._month_cache for month in range(1, 13))
         )
         self._settings = settings
