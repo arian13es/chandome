@@ -45,6 +45,8 @@ from chandome.ui.tray_controller import TrayController
 
 _HOVER_DELAY_SEC = 0.30
 _DATA_WAIT_SEC = 1.0
+_POLL_IDLE_MS = 60
+_POLL_ACTIVE_MS = 16
 
 
 class _SyncBridge(QObject):
@@ -93,7 +95,7 @@ class ChandomeApp(QObject):
         self._own_pid = os.getpid()
 
         self._poll_timer = QTimer(self)
-        self._poll_timer.setInterval(60)
+        self._poll_timer.setInterval(_POLL_IDLE_MS)
         self._poll_timer.timeout.connect(self._on_poll)
 
         self._activation_timer = QTimer(self)
@@ -257,9 +259,15 @@ class ChandomeApp(QObject):
         self._apply_theme_and_data()
         self._flyout.show_anchored(self._preferred_placement(), tab=tab)
 
+    def _set_poll_interval(self, interval_ms: int) -> None:
+        if self._poll_timer.interval() != interval_ms:
+            self._poll_timer.setInterval(interval_ms)
+
     def _reset_hover(self) -> None:
         self._hover_since = 0.0
         self._popover.hide_animated()
+        if not self._popover.isVisible():
+            self._set_poll_interval(_POLL_IDLE_MS)
 
     def _on_poll(self) -> None:
         now = time.monotonic()
@@ -315,6 +323,7 @@ class ChandomeApp(QObject):
         if self._flyout.isVisible() or not self._settings.enable_hover_popover:
             if self._popover.isVisible():
                 self._popover.hide_immediately()
+            self._set_poll_interval(_POLL_IDLE_MS)
             self._hover_since = 0.0
             return
 
@@ -336,8 +345,10 @@ class ChandomeApp(QObject):
                 self._click_suppressed = True
                 self._hover_since = 0.0
                 self._popover.hide_immediately()
+                self._set_poll_interval(_POLL_IDLE_MS)
                 return
             if self._click_suppressed:
+                self._set_poll_interval(_POLL_IDLE_MS)
                 return
 
         own_hwnds = {int(self._popover.winId())} if self._popover.isVisible() else set()
@@ -345,29 +356,38 @@ class ChandomeApp(QObject):
             self._reset_hover()
             return
 
-        if over_clock or self._popover.isVisible():
-            suppress_native_clock_tooltip(placement, self._own_pid)
-        if self._popover.isVisible() and (now - self._last_topmost_check) >= 0.30:
+        pop_visible = self._popover.isVisible()
+        if over_clock or pop_visible:
+            self._set_poll_interval(_POLL_ACTIVE_MS)
+            hid_tooltip = suppress_native_clock_tooltip(placement, self._own_pid)
+        else:
+            self._set_poll_interval(_POLL_IDLE_MS)
+            hid_tooltip = False
+
+        if pop_visible and (hid_tooltip or (now - self._last_topmost_check) >= 0.10):
             self._last_topmost_check = now
             ensure_window_topmost(int(self._popover.winId()))
 
         if self._hover_since == 0.0:
             self._hover_since = now
 
-        if not self._popover.isVisible() and (now - self._hover_since) < _HOVER_DELAY_SEC:
+        if not pop_visible and (now - self._hover_since) < _HOVER_DELAY_SEC:
             return
 
         snap, _ = self._calendar.state()
         if (
-            not self._popover.isVisible()
+            not pop_visible
             and not snap.from_api
             and self._calendar.is_pending()
             and (now - self._hover_since) < _DATA_WAIT_SEC
         ):
             return
 
-        if not self._popover.isVisible():
+        if not pop_visible:
             self._popover.show_anchored(snap, placement)
+            suppress_native_clock_tooltip(placement, self._own_pid)
+            ensure_window_topmost(int(self._popover.winId()))
+            self._last_topmost_check = now
         else:
             self._popover.set_snapshot(snap)
             self._popover.refresh_anchor(placement)

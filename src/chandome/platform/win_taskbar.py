@@ -249,20 +249,21 @@ def is_taskbar_under_clock(placement: ClockPlacement, own_hwnds: set[int]) -> bo
     )
 
 
-def suppress_native_clock_tooltip(placement: ClockPlacement, own_pid: int) -> None:
+def suppress_native_clock_tooltip(placement: ClockPlacement, own_pid: int) -> bool:
     """Hide transient Windows clock tooltips near the taskbar clock (DPI-aware)."""
     user32 = ctypes.windll.user32
     scale = max(1.0, placement.dpi / 96.0)
     zone = ScreenRect(
-        placement.clock_rect.left - round(56 * scale),
-        placement.clock_rect.top - round(240 * scale),
-        placement.clock_rect.right + round(56 * scale),
-        placement.clock_rect.bottom + round(18 * scale),
+        placement.clock_rect.left - round(260 * scale),
+        placement.clock_rect.top - round(260 * scale),
+        placement.clock_rect.right + round(120 * scale),
+        placement.clock_rect.bottom + round(24 * scale),
     )
-    max_w = round(540 * scale)
-    max_h = round(200 * scale)
+    max_w = round(620 * scale)
+    max_h = round(260 * scale)
     clk = placement.clock_rect
     clk_area = max(1, clk.width * clk.height)
+    suppressed = False
 
     tb_pid = ctypes.wintypes.DWORD()
     user32.GetWindowThreadProcessId(
@@ -271,6 +272,7 @@ def suppress_native_clock_tooltip(placement: ClockPlacement, own_pid: int) -> No
     taskbar_pid = tb_pid.value
 
     def enum_proc(hwnd: int, _lparam: int) -> bool:
+        nonlocal suppressed
         if user32.IsWindowVisible(hwnd) == 0:
             return True
         pid = ctypes.wintypes.DWORD()
@@ -308,11 +310,22 @@ def suppress_native_clock_tooltip(placement: ClockPlacement, own_pid: int) -> No
             and rect.bottom > zone.top
             and rect.top < zone.bottom
         ):
+            user32.SetWindowPos(
+                ctypes.wintypes.HWND(hwnd),
+                ctypes.wintypes.HWND(1),  # HWND_BOTTOM
+                0,
+                0,
+                0,
+                0,
+                0x0001 | 0x0002 | 0x0010 | 0x0080 | 0x0200,
+            )
             user32.ShowWindow(hwnd, 0)
+            suppressed = True
         return True
 
     cb: Callable[[int, int], bool] = enum_proc
     user32.EnumWindows(_WNDENUMPROC(cb), 0)
+    return suppressed
 
 
 def ensure_window_topmost(hwnd: int) -> None:
