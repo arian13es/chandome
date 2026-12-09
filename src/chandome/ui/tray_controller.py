@@ -50,7 +50,7 @@ class TrayController(QObject):
         self._act_startup.toggled.connect(self.startup_toggled.emit)
         self._act_exit.triggered.connect(self.exit_requested.emit)
 
-        self._last_icon_key: tuple[int, bool, bool, bool, str] | None = None
+        self._last_icon_key: tuple[int, bool, bool, bool, str, str] | None = None
 
     def show(self) -> None:
         self._tray.show()
@@ -94,6 +94,7 @@ class TrayController(QObject):
             show_day_icon,
             system_light_taskbar,
             accent_override,
+            snapshot.season_key,
         )
         if icon_key == self._last_icon_key:
             return

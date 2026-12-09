@@ -108,7 +108,7 @@ class ChandomeApp(QObject):
         self._flyout.settings_changed.connect(self._on_settings_changed)
         self._flyout.startup_toggled.connect(self._on_startup_toggled)
         self._flyout.refresh_requested.connect(lambda: self._calendar.request_today(force=True))
-        self._flyout.year_requested.connect(self._calendar.request_year)
+        self._flyout.year_requested.connect(self._on_year_requested)
 
         self._tray.open_calendar_requested.connect(lambda: self._open_flyout(tab=0))
         self._tray.open_settings_requested.connect(lambda: self._open_flyout(tab=2))
@@ -149,6 +149,9 @@ class ChandomeApp(QObject):
 
     def _on_calendar_updated(self, _snap: DaySnapshot, _month: MonthCalendar) -> None:
         self._apply_theme_and_data()
+
+    def _on_year_requested(self, year: int) -> None:
+        self._flyout.set_year_pending(year, self._calendar.request_year(year))
 
     def _on_settings_changed(self, settings: AppSettings) -> None:
         settings = replace(
@@ -258,6 +261,7 @@ class ChandomeApp(QObject):
         self._popover.hide_immediately()
         self._apply_theme_and_data()
         self._flyout.show_anchored(self._preferred_placement(), tab=tab)
+        self._flyout.refresh_view_year()
 
     def _set_poll_interval(self, interval_ms: int) -> None:
         if self._poll_timer.interval() != interval_ms:
@@ -280,6 +284,7 @@ class ChandomeApp(QObject):
             if day_key != self._rendered_day or fresh_theme != self._win_theme:
                 self._win_theme = fresh_theme
                 self._apply_theme_and_data()
+            self._flyout.refresh_view_year()
 
         self._placements = self._locator.placements()
         cursor = get_cursor_pos()
