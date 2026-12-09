@@ -40,6 +40,7 @@ from chandome.ui.fonts import make_font
 from chandome.ui.persian_art import (
     draw_rtl_text,
     draw_vector_chevron,
+    paint_elevated_card,
     paint_glass_shell,
     paint_shamseh_medallion,
 )
@@ -162,17 +163,17 @@ class PopoverWindow(QWidget):
         start_opacity = max(0.0, min(1.0, start_opacity))
         self.setWindowOpacity(start_opacity)
         if not self.isVisible():
-            self.move(pos.x(), pos.y() + 8)
+            self.move(pos.x(), pos.y() + 10)
             self.show()
         self._apply_backdrop_if_needed()
 
-        self._fade_anim.setDuration(175)
+        self._fade_anim.setDuration(195)
         self._fade_anim.setStartValue(start_opacity)
         self._fade_anim.setEndValue(1.0)
         self._fade_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._fade_anim.start()
 
-        self._slide_anim.setDuration(195)
+        self._slide_anim.setDuration(210)
         self._slide_anim.setStartValue(self.pos())
         self._slide_anim.setEndValue(pos)
         self._slide_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -187,15 +188,15 @@ class PopoverWindow(QWidget):
         self._fade_anim.stop()
         self._slide_anim.stop()
 
-        self._fade_anim.setDuration(130)
+        self._fade_anim.setDuration(140)
         self._fade_anim.setStartValue(self.windowOpacity())
         self._fade_anim.setEndValue(0.0)
         self._fade_anim.setEasingCurve(QEasingCurve.Type.InCubic)
         self._fade_anim.start()
 
-        self._slide_anim.setDuration(130)
+        self._slide_anim.setDuration(140)
         self._slide_anim.setStartValue(self.pos())
-        self._slide_anim.setEndValue(QPoint(self._target_pos.x(), self._target_pos.y() + 6))
+        self._slide_anim.setEndValue(QPoint(self._target_pos.x(), self._target_pos.y() + 7))
         self._slide_anim.setEasingCurve(QEasingCurve.Type.InCubic)
         self._slide_anim.start()
 
@@ -394,13 +395,9 @@ class PopoverWindow(QWidget):
         content_w = float(self.width()) - 2.0 * pad
 
         hero_r = self._hero_rect
+        paint_elevated_card(painter, hero_r, 13.0, pal, accent_tint=0.16)
         hero_path = QPainterPath()
         hero_path.addRoundedRect(hero_r, 13.0, 13.0)
-        hero_grad = QLinearGradient(hero_r.topLeft(), hero_r.bottomRight())
-        accent_wash = QColor(pal.accent.red(), pal.accent.green(), pal.accent.blue(), 28)
-        hero_grad.setColorAt(0.0, accent_wash if pal.is_dark else pal.surface_card)
-        hero_grad.setColorAt(1.0, pal.surface_card)
-        painter.fillPath(hero_path, hero_grad)
 
         painter.save()
         painter.setClipPath(hero_path)
@@ -412,10 +409,6 @@ class PopoverWindow(QWidget):
             rotation_deg=15.0,
         )
         painter.restore()
-
-        painter.setPen(QPen(pal.surface_border, 1.0))
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRoundedRect(hero_r, 13.0, 13.0)
 
         tile_s = 64.0
         tile_r = QRectF(hero_r.left() + 11.0, hero_r.center().y() - tile_s / 2.0, tile_s, tile_s)
@@ -432,10 +425,13 @@ class PopoverWindow(QWidget):
         hdr_h = 20.0
         painter.save()
         painter.setClipPath(tile_path)
-        band_c = pal.holiday if snap.is_holiday else pal.accent
         band_grad = QLinearGradient(tile_r.topLeft(), QPointF(tile_r.right(), tile_r.top() + hdr_h))
-        band_grad.setColorAt(0.0, band_c.lighter(110))
-        band_grad.setColorAt(1.0, band_c)
+        if snap.is_holiday:
+            band_grad.setColorAt(0.0, pal.holiday)
+            band_grad.setColorAt(1.0, pal.holiday.darker(118))
+        else:
+            band_grad.setColorAt(0.0, pal.accent)
+            band_grad.setColorAt(1.0, pal.accent_secondary)
         painter.fillRect(QRectF(tile_r.left(), tile_r.top(), tile_s, hdr_h), band_grad)
         painter.restore()
 
@@ -444,7 +440,7 @@ class PopoverWindow(QWidget):
         painter.drawRoundedRect(tile_r, 13.0, 13.0)
 
         painter.setFont(make_font(10.0, QFont.Weight.Bold))
-        painter.setPen(QColor("#FFFFFF"))
+        painter.setPen(QColor("#FFFFFF") if snap.is_holiday else pal.on_accent)
         painter.drawText(
             QRectF(tile_r.left(), tile_r.top(), tile_s, hdr_h),
             Qt.AlignmentFlag.AlignCenter,
@@ -507,9 +503,7 @@ class PopoverWindow(QWidget):
         painter.setPen(pill_fg)
         draw_rtl_text(painter, p_rect, pill_txt, Qt.AlignmentFlag.AlignCenter)
 
-        painter.setPen(QPen(pal.surface_border, 1.0))
-        painter.setBrush(pal.surface_card)
-        painter.drawRoundedRect(self._date_panel_rect, 12.0, 12.0)
+        paint_elevated_card(painter, self._date_panel_rect, 12.0, pal)
 
         lbl_font = make_font(11.5, QFont.Weight.DemiBold)
         month_font = make_font(12.0, QFont.Weight.Normal)
@@ -605,12 +599,7 @@ class PopoverWindow(QWidget):
 
             for idx, hit in enumerate(self._occasion_hits):
                 hovered = self._hover_zone == "occasion" and self._hover_index == idx
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(pal.surface_card_hover if hovered else pal.surface_card)
-                painter.drawRoundedRect(hit.rect, 9.0, 9.0)
-                painter.setPen(QPen(pal.surface_border, 1.0))
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawRoundedRect(hit.rect, 9.0, 9.0)
+                paint_elevated_card(painter, hit.rect, 9.5, pal, hovered=hovered)
 
                 dot_color = pal.holiday if hit.occasion.is_holiday else pal.accent
                 painter.setPen(Qt.PenStyle.NoPen)
@@ -641,10 +630,10 @@ class PopoverWindow(QWidget):
         cta_grad = QLinearGradient(
             self._calendar_btn_rect.topLeft(), self._calendar_btn_rect.bottomRight()
         )
-        base_cta = pal.accent.lighter(112) if cal_hov else pal.accent
+        base_cta = pal.accent.lighter(108) if cal_hov else pal.accent
         cta_grad.setColorAt(0.0, base_cta)
-        cta_grad.setColorAt(1.0, pal.accent.darker(110))
-        painter.setPen(Qt.PenStyle.NoPen)
+        cta_grad.setColorAt(1.0, pal.accent_secondary)
+        painter.setPen(QPen(QColor(255, 255, 255, 95 if cal_hov else 65), 1.0))
         painter.setBrush(cta_grad)
         painter.drawRoundedRect(self._calendar_btn_rect, 9.0, 9.0)
 
@@ -652,11 +641,11 @@ class PopoverWindow(QWidget):
             painter,
             QPointF(self._calendar_btn_rect.left() + 14.0, self._calendar_btn_rect.center().y()),
             4.0,
-            QColor("#FFFFFF"),
+            pal.on_accent,
             points_right=False,
         )
         painter.setFont(make_font(11.5, QFont.Weight.Bold))
-        painter.setPen(QColor("#FFFFFF"))
+        painter.setPen(pal.on_accent)
         draw_rtl_text(
             painter,
             self._calendar_btn_rect.adjusted(18.0, 0.0, -6.0, 0.0),
@@ -665,9 +654,7 @@ class PopoverWindow(QWidget):
         )
 
         abt_hov = self._hover_zone == "about"
-        painter.setPen(QPen(pal.surface_border, 1.0))
-        painter.setBrush(pal.surface_card_hover if abt_hov else pal.surface_card)
-        painter.drawRoundedRect(self._about_btn_rect, 9.0, 9.0)
+        paint_elevated_card(painter, self._about_btn_rect, 9.0, pal, hovered=abt_hov)
         painter.setFont(make_font(11.0, QFont.Weight.Medium))
         painter.setPen(pal.text_primary if abt_hov else pal.text_secondary)
         painter.drawText(self._about_btn_rect, Qt.AlignmentFlag.AlignCenter, "تنظیمات")

@@ -139,7 +139,7 @@ class ChandomeApp(QObject):
         self._poll_timer.stop()
         self._activation_timer.stop()
         self._popover.hide_immediately()
-        self._flyout.hide()
+        self._flyout.hide_immediately()
         self._tray.hide()
         self._locator.stop()
         self._calendar.stop()

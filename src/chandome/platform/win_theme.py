@@ -89,7 +89,7 @@ def load_settings() -> AppSettings:
     mode_raw = raw.get("theme_mode", "auto")
     mode: ThemeMode = mode_raw if mode_raw in ("auto", "dark", "light") else "auto"
     accent = raw.get("accent_override", "seasonal")
-    if accent not in ("seasonal", "emerald", "amber", "sapphire"):
+    if accent not in ("seasonal", "turquoise", "emerald", "amber", "sapphire", "amethyst"):
         accent = "seasonal"
     last_notified = raw.get("last_notified_version", "")
     last_notified = last_notified.strip() if isinstance(last_notified, str) else ""

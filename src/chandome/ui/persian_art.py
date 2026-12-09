@@ -23,7 +23,7 @@ from PySide6.QtGui import (
 
 from chandome.core.calendar_math import to_persian_digits
 from chandome.ui.fonts import make_font
-from chandome.ui.theme import ThemePalette
+from chandome.ui.theme import ThemePalette, lerp_color
 
 _cached_grain: QImage | None = None
 
@@ -116,20 +116,53 @@ def paint_glass_shell(
     bg_grad.setColorAt(1.0, palette.glass_bottom)
     painter.fillPath(shell_path, bg_grad)
 
-    glow_center = QPointF(shell_rect.left() + 62.0, shell_rect.top() + 58.0)
-    glow = QRadialGradient(glow_center, 150.0)
+    glow_center = QPointF(shell_rect.right() - 74.0, shell_rect.top() + 54.0)
+    glow = QRadialGradient(glow_center, 195.0)
     glow.setColorAt(0.0, palette.accent_glow)
     glow.setColorAt(
         0.55,
         QColor(
-            palette.accent_glow.red(), palette.accent_glow.green(), palette.accent_glow.blue(), 18
+            palette.accent_glow.red(), palette.accent_glow.green(), palette.accent_glow.blue(), 24
         ),
     )
     glow.setColorAt(1.0, Qt.GlobalColor.transparent)
+
+    sec_center = QPointF(shell_rect.left() + 62.0, shell_rect.bottom() - 58.0)
+    sec_alpha = 28 if palette.is_dark else 18
+    sec_glow = QRadialGradient(sec_center, 205.0)
+    sec_glow.setColorAt(
+        0.0,
+        QColor(
+            palette.accent_secondary.red(),
+            palette.accent_secondary.green(),
+            palette.accent_secondary.blue(),
+            sec_alpha,
+        ),
+    )
+    sec_glow.setColorAt(1.0, Qt.GlobalColor.transparent)
+
     painter.save()
     painter.setClipPath(shell_path)
     painter.fillRect(shell_rect, glow)
+    painter.fillRect(shell_rect, sec_glow)
     painter.drawTiledPixmap(shell_rect, QPixmap.fromImage(get_glass_grain_texture()))
+
+    wm_star, wm_petals, _ = build_shamseh_paths(
+        QPointF(shell_rect.right() - 22.0, shell_rect.top() + 20.0),
+        72.0,
+        52.0,
+        points=12,
+    )
+    wm_alpha = 18 if palette.is_dark else 13
+    painter.setPen(
+        QPen(
+            QColor(palette.accent.red(), palette.accent.green(), palette.accent.blue(), wm_alpha),
+            0.85,
+        )
+    )
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawPath(wm_petals)
+    painter.drawPath(wm_star)
 
     sheen_pen = QPen(palette.inner_sheen, 1.0)
     painter.setPen(sheen_pen)
@@ -503,4 +536,125 @@ def draw_vector_chevron(
         path.lineTo(QPointF(center.x() - dx, center.y()))
         path.lineTo(QPointF(center.x() + dx, center.y() + half_size))
     painter.drawPath(path)
+    painter.restore()
+
+
+def paint_recessed_well(
+    painter: QPainter,
+    rect: QRectF,
+    radius: float,
+    palette: ThemePalette,
+) -> None:
+    """Paint a recessed inset track/container with top-shadow / bottom-highlight bevel."""
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(palette.surface_well)
+    painter.drawRoundedRect(rect, radius, radius)
+
+    rim = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+    if palette.is_dark:
+        rim.setColorAt(0.0, QColor(0, 0, 0, 58))
+        rim.setColorAt(1.0, QColor(255, 255, 255, 20))
+    else:
+        rim.setColorAt(0.0, QColor(15, 23, 42, 22))
+        rim.setColorAt(1.0, QColor(255, 255, 255, 195))
+
+    painter.setPen(QPen(rim, 1.0))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawRoundedRect(rect, radius, radius)
+    painter.restore()
+
+
+def paint_elevated_card(
+    painter: QPainter,
+    rect: QRectF,
+    radius: float,
+    palette: ThemePalette,
+    *,
+    hovered: bool = False,
+    active: bool = False,
+    accent_tint: float = 0.0,
+) -> None:
+    """Paint an elevated frosted card with soft drop shadow, vertical fill, and specular rim."""
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+    shadow_alpha = 32 if palette.is_dark else 11
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(0, 0, 0, shadow_alpha))
+    painter.drawRoundedRect(rect.translated(0.0, 1.5), radius, radius)
+
+    fill_grad = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+    if active:
+        active_top = QColor(
+            palette.accent.red(),
+            palette.accent.green(),
+            palette.accent.blue(),
+            56 if palette.is_dark else 34,
+        )
+        fill_grad.setColorAt(0.0, active_top)
+        fill_grad.setColorAt(1.0, palette.accent_soft)
+    elif hovered:
+        fill_grad.setColorAt(0.0, palette.surface_card_hover)
+        fill_grad.setColorAt(1.0, palette.surface_card_top)
+    else:
+        top_col = (
+            lerp_color(palette.surface_card_top, palette.accent, accent_tint)
+            if accent_tint > 0.0
+            else palette.surface_card_top
+        )
+        fill_grad.setColorAt(0.0, top_col)
+        fill_grad.setColorAt(1.0, palette.surface_card)
+
+    border_grad = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+    if active:
+        border_grad.setColorAt(0.0, palette.accent)
+        border_grad.setColorAt(1.0, palette.accent_secondary)
+        pen_w = 1.25
+    elif hovered:
+        border_grad.setColorAt(
+            0.0,
+            QColor(palette.accent.red(), palette.accent.green(), palette.accent.blue(), 145),
+        )
+        border_grad.setColorAt(1.0, palette.surface_border)
+        pen_w = 1.05
+    else:
+        border_grad.setColorAt(0.0, palette.surface_border_top)
+        border_grad.setColorAt(1.0, palette.surface_border)
+        pen_w = 1.0
+
+    painter.setPen(QPen(border_grad, pen_w))
+    painter.setBrush(fill_grad)
+    painter.drawRoundedRect(rect, radius, radius)
+    painter.restore()
+
+
+def draw_vector_sync_icon(painter: QPainter, center: QPointF, radius: float, color: QColor) -> None:
+    """Draw crisp circular refresh arrows centered at point."""
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    pen = QPen(color, 1.65)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    box = QRectF(center.x() - radius, center.y() - radius, radius * 2.0, radius * 2.0)
+    # Two opposite arcs in 1/16th degree units
+    painter.drawArc(box, 35 * 16, 130 * 16)
+    painter.drawArc(box, 215 * 16, 130 * 16)
+
+    # Top-right arrow tip (end of lower arc near 345 deg)
+    a1 = math.radians(-15.0)
+    p1 = QPointF(center.x() + radius * math.cos(a1), center.y() - radius * math.sin(a1))
+    painter.drawLine(p1, QPointF(p1.x() - 3.2, p1.y() - 0.6))
+    painter.drawLine(p1, QPointF(p1.x() - 0.4, p1.y() + 3.2))
+
+    # Bottom-left arrow tip (end of upper arc near 165 deg)
+    a2 = math.radians(165.0)
+    p2 = QPointF(center.x() + radius * math.cos(a2), center.y() - radius * math.sin(a2))
+    painter.drawLine(p2, QPointF(p2.x() + 3.2, p2.y() + 0.6))
+    painter.drawLine(p2, QPointF(p2.x() + 0.4, p2.y() - 3.2))
     painter.restore()
