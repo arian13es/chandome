@@ -83,7 +83,7 @@ def test_service_refreshes_cached_today_without_network(
 
     class FixedDate(dt.date):
         @classmethod
-        def today(cls) -> dt.date:
+        def today(cls) -> FixedDate:
             return cls(2026, 12, 3)
 
     monkeypatch.setattr(timeir_client, "dt", SimpleNamespace(date=FixedDate))
@@ -110,7 +110,9 @@ def test_failed_or_partial_year_can_retry_without_duplicate_requests(
         (year, month): MonthCalendar(year, month, str(month), (), from_api=True)
         for month in range(1, 13)
     }
-    service = CalendarService(cache_path=tmp_path / "cache.json", on_update=lambda *_: updated.set())
+    service = CalendarService(
+        cache_path=tmp_path / "cache.json", on_update=lambda *_: updated.set()
+    )
 
     def fetch(*args: object) -> dict[tuple[int, int], MonthCalendar]:
         calls.append(year)

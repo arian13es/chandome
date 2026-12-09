@@ -86,12 +86,17 @@ Output=no
         $languageUrl = 'https://raw.githubusercontent.com/jrsoftware/issrc/is-6_5_4/Files/Languages/Unofficial/Farsi.isl'
         Write-Host 'Downloading the Persian language file from the Inno Setup repository...'
         $tempLanguage = "$language.download"
+        $expectedFarsiSha256 = '6769525393ab8e7e19999ec5eeec961e70cc22bb160a14c049748676757d4acb'
         try {
             Invoke-WebRequest -UseBasicParsing -Uri $languageUrl -OutFile $tempLanguage
+            $dlHash = (Get-FileHash -LiteralPath $tempLanguage -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($dlHash -ne $expectedFarsiSha256) {
+                throw "Farsi.isl SHA256 mismatch: expected $expectedFarsiSha256, got $dlHash"
+            }
             Move-Item -LiteralPath $tempLanguage -Destination $language -Force
         } catch {
             Remove-Item -LiteralPath $tempLanguage -ErrorAction SilentlyContinue
-            throw 'Cannot download Farsi.isl. Download it manually and pass -FarsiPath.'
+            throw "Cannot download verified Farsi.isl ($($_.Exception.Message)). Download it manually and pass -FarsiPath."
         }
     }
     $languageText = Get-Content -LiteralPath $language -Raw
